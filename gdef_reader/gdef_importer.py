@@ -5,6 +5,7 @@ import io
 import struct
 from pathlib import Path
 from typing import Optional, BinaryIO, List, Union
+import re
 
 import numpy as np
 
@@ -257,7 +258,21 @@ class GDEFImporter:
         result.settings.offset_pos = block.variables[46].data
 
         value_data = block.variables[47].data[0].variables[0].data
-        result.comment = block.variables[47].data[1].variables[0].data.decode("Latin-1").strip('\x00')
+
+        # result.comment = block.variables[47].data[1].variables[0].data.decode("Latin-1").strip('\x00')
+        raw_comment = block.variables[47].data[1].variables[0].data
+
+        decoded_comment = raw_comment.decode("Latin-1")
+        decoded_comment = decoded_comment.split("\x00", 1)[0]
+
+        result.comment = "".join(
+            character
+            for character in decoded_comment
+            if character in "\n\t" or not (
+                    ord(character) < 32 or 127 <= ord(character) <= 159
+            )
+        ).strip()
+
         result.preview = block.variables[47].data[2].variables[0].data
 
         x, y = result.settings.shape()

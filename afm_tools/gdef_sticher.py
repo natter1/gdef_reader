@@ -12,6 +12,20 @@ from scipy import signal
 from gdef_reader.gdef_measurement import GDEFMeasurement
 
 
+# class GDEFSticher:"""
+# @author: Nathanael Jöhrmann
+# """
+import warnings
+from typing import List
+
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.figure import Figure
+from scipy import signal
+
+from gdef_reader.gdef_measurement import GDEFMeasurement
+
+
 class GDEFSticher:
     """
     GDEFSticher combines/stiches several AFM area-measurements using cross-corelation to find the best fit.
@@ -28,21 +42,44 @@ class GDEFSticher:
     :EndInstanceAttributes:
     """
 
-    def __init__(self, measurements: List[GDEFMeasurement],
-                 initial_x_offset_fraction: float = 0.35, show_control_figures: bool = False):
+    def __init__(
+            self,
+            measurements: List[GDEFMeasurement],
+            initial_x_offset_fraction: float = 0.35,
+            show_control_figures: bool = False,
+            stich_coords = None
+    ):
         """
         :param measurements:
         :param initial_x_offset_fraction: used to specify max. overlap area, thus increasing speed and reducing risk of wrong stiching
         :param show_control_figures:
+        :param stich_coords: list of tuples (x, y) Coords to stich; If None, crosscorrelation is used
         """
         self.measurements = measurements
-        self.values = None
+        self.values = None  # stiched data
         self.pixel_width = self.measurements[0].settings.pixel_width
+        self.stich_coords = stich_coords
         for measurement in self.measurements:
             if measurement.settings.pixel_width != self.pixel_width:
                 warnings.warn(f"Measurement {measurement.name} has a different pixel_width than used for GDEFSticher!")
 
-        self.stich(initial_x_offset_fraction, show_control_figures)
+        if self.stich_coords is None:
+            self.stich(initial_x_offset_fraction, show_control_figures)
+        else:
+            self.stich_manually(show_control_figures=show_control_figures)
+
+    def stich_manually(self, show_control_figures: bool = False):
+        for measurement in self.measurements:
+            gdf_id = measurement.gdf_block_id
+            measurement.correct_background(self.stich_coords[gdf_id]["background_correction"], keep_offset=False)
+
+        result = self.measurements[0].values
+
+        for measurement in self.measurements[1:]:
+            gdf_id = measurement.gdf_block_id
+            result = self._stich_manually(result, measurement.values, gdf_id, show_control_figures)
+        self.values = result
+        return result
 
     def stich(self, initial_x_offset_fraction: float = 0.35, show_control_figures: bool = False) -> np.ndarray:
         """
@@ -55,6 +92,38 @@ class GDEFSticher:
         for measurement in self.measurements[1:]:
             result = self._stich(result, measurement.values, result.shape[1] - x_offset_right, show_control_figures)
         self.values = result
+        return result
+
+    def _stich_manually(self, data01: np.ndarray, data02:np.ndarray, gdf_id, show_control_figures: bool = True) -> np.ndarray:
+        """
+        Stiches two GDEFMeasurement.values using cross-correlation.
+        :param data01:
+        :param data02:
+        :return: np.ndarray (2D)
+        """
+        x = self.stich_coords[gdf_id]["x"]
+        y = self.stich_coords[gdf_id]["y"]
+        x_cutoff = self.stich_coords[gdf_id]["x_cutoff"]
+        data01_x0 = - min(0, x)
+        data01_y0 = - min(0, y)
+        data02_x0 = max(0, x)
+        data02_y0 = max(0, y)
+
+        data01_height = data01.shape[0] + data01_y0
+        data01_width = data01.shape[1] + data01_x0
+
+
+        data02_height = data02.shape[0] + data02_y0
+        data02_width = data02.shape[1] + data02_x0 - x_cutoff
+
+        result = np.full([max(data01_height, data02_height), max(data01_width, data02_width)], np.nan)
+
+        result[data01_y0:data01_height, data01_x0:data01_width] = data01
+        result[data02_y0:data02_height, data02_x0:data02_width] = data02[:, x_cutoff:]
+
+        if show_control_figures:
+            plt = self._create_stich_control_figure(data01, data02, None, result)
+            plt.show()
         return result
 
     def _stich(self, data01: np.ndarray, data02:np.ndarray, data01_x_offset: int, show_control_figures: bool = True) -> np.ndarray:
@@ -89,6 +158,7 @@ class GDEFSticher:
         y, x = y - data02.shape[0] + 1, x + 1 + data01_x_offset  # - data02_x_offset_right)  # test with two identical datasets -> should give: y, x = 0, 0
         # ax_orig.plot(x, y, 'ro')
 
+        print(x, y)
         data01_x0 = - min(0, x)
         data01_y0 = - min(0, y)
         data02_x0 = max(0, x)
@@ -126,9 +196,10 @@ class GDEFSticher:
         ax_template.set_title('data02')
         ax_template.set_axis_off()
 
-        ax_corr.imshow(correlation, cmap='gray')
-        ax_corr.set_title('Cross-correlation')
-        ax_corr.set_axis_off()
+        if correlation is not None:
+            ax_corr.imshow(correlation, cmap='gray')
+            ax_corr.set_title('Cross-correlation')
+            ax_corr.set_axis_off()
 
         ax_stich.set_title('stiched')
         ax_stich.set_axis_off()

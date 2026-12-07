@@ -1,6 +1,6 @@
 """
 A *.gdf file can contain many AFM measurements. To handle a single measurement the class GDEFMeasurement is used.
-All the settings used during that specific measurement are stored in a GDEFSettings object.
+All the config used during that specific measurement are stored in a GDEFSettings object.
 @author: Nathanael Jöhrmann
 """
 import pickle
@@ -20,7 +20,7 @@ from gdef_reporter.plotter_utils import plot_to_ax
 
 class GDEFSettings:
     """
-    Stores all the settings used during measurement.
+    Stores all the config used during measurement.
 
     :InstanceAttributes:
     bias_voltage
@@ -181,7 +181,7 @@ class GDEFMeasurement:
     gdf_block_id: Block ID in original \*.gdf file. Might be used to filter measurements.
     name: Returns a name of the measurement created from original \*.gdf filename and the gdf_block_id
     preview
-    settings: GDEFSettings object
+    config: GDEFSettings object
     values: Measurement values including corrections for background, offset etc.
     values_original: Original measurement data (read-only property)
     :EndInstanceAttributes:
