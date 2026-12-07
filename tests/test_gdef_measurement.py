@@ -34,10 +34,10 @@ class TestGDEFSettings:
         assert np.isclose(gdef_settings.pixel_area(), gdef_settings.pixel_width * gdef_settings.pixel_height)
 
     def test_size_in_um_for_plot(self, gdef_settings):
-        assert gdef_settings.size_in_um_for_plot() == (0.0, 49.99999873689376, 0.0, 24.99999936844688)
+        assert gdef_settings.size_in_um_for_plot() == (0.0, 49.99999873689376, 0.0, 12.49999968422344)
 
     def test_shape(self, gdef_settings):
-        assert gdef_settings.shape() == (256, 128)
+        assert gdef_settings.shape() == (256, 64)
 
     def test__data_type_info(self, gdef_settings):
         assert gdef_settings._data_type_info() == ('topography', 'nm', 1e9)
